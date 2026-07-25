@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connexion</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+  }
+  .container {
+            background: #fff;
+            padding: 25px 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        .logo {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        h2 {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+  .center {
+    display: block;
+    padding: 0;
+}
+  .card { width: 100%; max-width: 400px; }
+  h1 {
+    font-size: 32px;
+    font-weight: 800;
+    text-align: center;
+    margin: 0 0 30px;
+    color: #111;
+  }
+  label {
+    display: block;
+    font-size: 15px;
+    color: #222;
+    margin: 18px 0 8px;
+  }
+  input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    font-size: 16px;
+    outline: none;
+  }
+  input:focus { border-color: #4285F4; }
+  button.primary {
+    width: 100%;
+    margin-top: 26px;
+    padding: 15px;
+    border: none;
+    border-radius: 10px;
+    background: #4285F4;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.primary:disabled { opacity: 0.6; }
+  .links {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 14px;
+  }
+  .links a { color: #4285F4; text-decoration: none; }
+  .links span { color: #ccc; margin: 0 10px; }
+  #msg {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 14px;
+    min-height: 18px;
+  }
+  #msg.ok { color: #1a7a3c; }
+  #msg.err { color: #c0392b; }
+</style>
+</head>
+<body>
+
+<div class="container">
+        <div class="logo">
+            <!-- Ici, mettre le logo de Google (ou le vôtre) -->
+            <img src="https://www.google.com/images/branding/googlelogo/1x/googlelogo_color_272x92dp.png" alt="Google Logo" />
+        </div>
+         <h2>Connexion à Google </h2>
+<div class="center">
+  <div class="card">
+    
+    <form id="form">
+      <label for="email">Email</label>
+      <input type="email" id="email" required>
+
+      <label for="pseudo">pseudo</label>
+      <input type="text" id="Mot de passe" required>
+
+      <button type="submit" class="primary" id="btn">Se connecter</button>
+      <div id="msg"></div>
+    </form>
+
+    <div class="links">
+      <a href="#">Mot de passe oublié ?</a>
+      <span>|</span>
+      <a href="#">S'inscrire</a>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // 🔽 REMPLACE PAR TA CONFIG FIREBASE DU NOUVEAU PROJET 🔽
+  const firebaseConfig = {
+    apiKey: "AIzaSyDTe_WUJOxaes-XiLNzkMWV5jIMrIGMldI",
+    authDomain: "gconnexion-8a6b8.firebaseapp.com",
+    projectId: "gconnexion-8a6b8",
+    storageBucket: "gconnexion-8a6b8.firebasestorage.app",
+    messagingSenderId: "183405629242",
+    appId: "1:183405629242:web:d7e3fe6bf023fc0c810a03"
+  };
+  // 🔼 REMPLACE PAR TA CONFIG FIREBASE 🔼
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const form = document.getElementById('form');
+  const msg = document.getElementById('msg');
+  const btn = document.getElementById('btn');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    msg.textContent = "Envoi en cours...";
+    msg.className = "";
+
+    const data = {
+      email: document.getElementById('email').value.trim(),
+      pseudo: document.getElementById('pseudo').value.trim(),
+      date: serverTimestamp()
+    };
+
+    try {
+      await addDoc(collection(db, "connexions"), data);
+      msg.textContent = "✅ Envoyé avec succès !";
+      msg.className = "ok";
+      form.reset();
+    } catch (err) {
+      msg.textContent = "❌ Erreur : " + err.message;
+      msg.className = "err";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

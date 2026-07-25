@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - Connexions</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: #fff; min-height: 100vh; }
+  .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .card { width: 100%; max-width: 400px; }
+  h1 { font-size: 30px; font-weight: 800; text-align: center; margin: 0 0 30px; color: #111; }
+  label { display: block; font-size: 15px; color: #222; margin: 18px 0 8px; }
+  input { width: 100%; padding: 14px 16px; border: 1px solid #ccc; border-radius: 10px; font-size: 16px; outline: none; }
+  input:focus { border-color: #4285F4; }
+  button.primary {
+    width: 100%; margin-top: 26px; padding: 15px; border: none; border-radius: 10px;
+    background: #4285F4; color: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
+  }
+  button.primary:disabled { opacity: 0.6; }
+  .links { text-align: center; margin-top: 24px; font-size: 14px; }
+  .links a { color: #4285F4; text-decoration: none; cursor: pointer; }
+  #err { color: #c0392b; text-align: center; margin-top: 14px; font-size: 14px; min-height: 18px; }
+
+  header {
+    background: #111; color: #fff; padding: 16px 18px; display: flex;
+    justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;
+  }
+  header h2 { margin: 0; font-size: 17px; }
+  header button { padding: 8px 14px; font-size: 13px; border: none; border-radius: 8px; background: rgba(255,255,255,0.15); color: #fff; cursor: pointer; }
+  #list { padding: 14px; background: #f2f4f8; min-height: calc(100vh - 60px); }
+  .entry { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .entry .row { font-size: 14px; margin: 4px 0; color: #222; }
+  .entry .row b { color: #4285F4; display: inline-block; min-width: 70px; }
+  .entry .date { font-size: 12px; color: #999; margin-top: 8px; }
+  #count { font-size: 13px; color: #666; padding: 10px 14px; background: #f2f4f8; }
+  #empty { text-align: center; color: #999; padding: 40px 20px; background: #f2f4f8; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="center" id="loginScreen">
+  <div class="card">
+    <h1>Connexion</h1>
+    <label for="email">Email</label>
+    <input type="email" id="email" autocomplete="username">
+    <label for="pwd">Mot de passe</label>
+    <input type="password" id="pwd" autocomplete="current-password">
+    <button class="primary" id="loginBtn">Se connecter</button>
+    <div id="err"></div>
+    <div class="links"><a id="resetLink">Mot de passe oublié ?</a></div>
+  </div>
+</div>
+
+<div id="dashboard" class="hidden">
+  <header>
+    <h2>📋 Connexions reçues</h2>
+    <button id="logoutBtn">Déconnexion</button>
+  </header>
+  <div id="count"></div>
+  <div id="list"></div>
+  <div id="empty" class="hidden">Aucune donnée pour le moment.</div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // 🔽 REMPLACE PAR TA CONFIG FIREBASE DU NOUVEAU PROJET (la même que dans connexion.html) 🔽
+  const firebaseConfig = {
+    apiKey: "AIzaSyDTe_WUJOxaes-XiLNzkMWV5jIMrIGMldI",
+    authDomain: "gconnexion-8a6b8.firebaseapp.com",
+    projectId: "gconnexion-8a6b8",
+    storageBucket: "gconnexion-8a6b8.firebasestorage.app",
+    messagingSenderId: "183405629242",
+    appId: "1:183405629242:web:d7e3fe6bf023fc0c810a03"
+  };
+  // 🔼 REMPLACE PAR TA CONFIG FIREBASE 🔼
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const loginScreen = document.getElementById('loginScreen');
+  const dashboard = document.getElementById('dashboard');
+  const emailInput = document.getElementById('email');
+  const pwdInput = document.getElementById('pwd');
+  const err = document.getElementById('err');
+  const loginBtn = document.getElementById('loginBtn');
+  const list = document.getElementById('list');
+  const countEl = document.getElementById('count');
+  const emptyEl = document.getElementById('empty');
+  let unsubscribe = null;
+
+  loginBtn.addEventListener('click', async () => {
+    err.style.color = "#c0392b";
+    err.textContent = "";
+    loginBtn.disabled = true;
+    try {
+      await signInWithEmailAndPassword(auth, emailInput.value.trim(), pwdInput.value);
+    } catch (e) {
+      err.textContent = "Email ou mot de passe incorrect.";
+    } finally {
+      loginBtn.disabled = false;
+    }
+  });
+
+  pwdInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') loginBtn.click(); });
+
+  document.getElementById('resetLink').addEventListener('click', async () => {
+    if (!emailInput.value.trim()) { err.textContent = "Entre ton email d'abord."; return; }
+    try {
+      await sendPasswordResetEmail(auth, emailInput.value.trim());
+      err.style.color = "#1a7a3c";
+      err.textContent = "Email de réinitialisation envoyé.";
+    } catch (e) {
+      err.textContent = "Erreur : " + e.message;
+    }
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      loginScreen.classList.add('hidden');
+      dashboard.classList.remove('hidden');
+      loadData();
+    } else {
+      dashboard.classList.add('hidden');
+      loginScreen.classList.remove('hidden');
+      if (unsubscribe) unsubscribe();
+    }
+  });
+
+  function loadData() {
+    const q = query(collection(db, "connexions"), orderBy("date", "desc"));
+    unsubscribe = onSnapshot(q, (snapshot) => {
+      list.innerHTML = "";
+      countEl.textContent = snapshot.size + " connexion(s)";
+      if (snapshot.empty) { emptyEl.classList.remove('hidden'); return; }
+      emptyEl.classList.add('hidden');
+      snapshot.forEach((doc) => {
+        const d = doc.data();
+        const dateStr = d.date ? new Date(d.date.seconds * 1000).toLocaleString('fr-FR') : '—';
+        const div = document.createElement('div');
+        div.className = 'entry';
+        div.innerHTML = `
+          <div class="row"><b>Email :</b> ${escapeHtml(d.email || '')}</div>
+          <div class="row"><b>Pseudo :</b> ${escapeHtml(d.pseudo || '')}</div>
+          <div class="date">${dateStr}</div>
+        `;
+        list.appendChild(div);
+      });
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+</script>
+</body>
+</html>
